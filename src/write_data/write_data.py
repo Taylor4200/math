@@ -261,14 +261,22 @@ def output_lookup_and_force_files(
 
 def write_json(gamestate, filename: str):
     """Convert the list of dictionaries to a JSON-encoded string and compress it in chunks."""
+    print(f"write_json: FUNCTION CALLED!", flush=True)
+    print(f"write_json: Writing to {filename}", flush=True)
+    print(f"write_json: Library has {len(gamestate.library)} entries", flush=True)
+    
     json_objects = [json.dumps(item) for item in gamestate.library.values()]
     combined_data = "\n".join(json_objects) + "\n"
+    
+    print(f"write_json: Combined data length: {len(combined_data)} characters")
 
     if filename.endswith(".zst"):
+        print(f"write_json: Compressing with zstd...")
         compressor = zstd.ZstdCompressor()
         compressed_data = compressor.compress(combined_data.encode("UTF-8"))
         with open(filename, "wb") as f:
             f.write(compressed_data)
+        print(f"write_json: Wrote {len(compressed_data)} bytes to {filename}")
     else:
         with open(filename, "w", encoding="UTF-8") as f:
             if not (gamestate.config.output_regular_json):
@@ -276,6 +284,7 @@ def write_json(gamestate, filename: str):
             else:
                 j_regular = [item for item in gamestate.library.values()]
                 f.write(json.dumps(j_regular))
+        print(f"write_json: Wrote uncompressed data to {filename}")
 
 
 def print_recorded_wins(gamestate: object, name: str = ""):

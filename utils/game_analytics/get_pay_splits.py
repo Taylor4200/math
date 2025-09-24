@@ -44,7 +44,7 @@ def get_unoptimized_hits(lut_path, all_modes, win_ranges):
     return all_modes_hit_rates, all_modes_range_hits
 
 
-def make_split_win_distribution(lut_file, split_file, all_modes, base_mode_name="basegame"):
+def make_split_win_distribution(lut_file, split_file, all_modes, base_mode_name="basegame", truncate_for_analytics=False):
     """Separate probability information for different game-types."""
     combined_distributions = defaultdict(lambda: defaultdict(float))
     all_modes.append("cumulative")
@@ -65,6 +65,24 @@ def make_split_win_distribution(lut_file, split_file, all_modes, base_mode_name=
         _, weight, _ = line.strip().split(",")
         all_weights.append(int(weight))
     total_lut_weight = int(sum(all_weights))
+
+    # Validate data alignment
+    if len(all_fences) != len(all_weights):
+        print(f"WARNING: Data misalignment detected!")
+        print(f"  - Split file entries: {len(all_fences)}")
+        print(f"  - LUT file entries: {len(all_weights)}")
+        print(f"  - Using minimum length: {min(len(all_fences), len(all_weights))}")
+        if truncate_for_analytics:
+            # Use the minimum length to avoid index errors (analytics only)
+            min_length = min(len(all_fences), len(all_weights))
+            all_fences = all_fences[:min_length]
+            all_base = all_base[:min_length]
+            all_free = all_free[:min_length]
+            all_weights = all_weights[:min_length]
+            total_lut_weight = int(sum(all_weights))
+        else:
+            # For RGS verification, raise an error if misaligned
+            raise ValueError("Book/LUT misalignment: This must be fixed for RGS publishing!")
 
     for idx, _ in enumerate(all_weights):
         if base_mode_name in all_modes:

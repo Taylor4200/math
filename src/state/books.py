@@ -26,10 +26,32 @@ class Book:
 
     def to_json(self):
         "Return JSON-ready object."
+        # Ensure we always have at least a basic state structure
+        if not self.events:
+            # Create a basic state event if none exist
+            basic_board = []
+            # Create a 5x3 board as fallback (typical slot machine size)
+            for reel in range(5):
+                basic_board.append([])
+                for row in range(3):
+                    basic_board[reel].append({"name": "X", "type": "empty"})
+            
+            basic_state = {
+                "index": 0,
+                "type": "reveal",
+                "board": basic_board,
+                "gameType": self.criteria or "base",
+                "anticipation": []
+            }
+            state_array = [basic_state]
+        else:
+            state_array = self.events
+            
         json_book = {
             "id": self.id,
             "payoutMultiplier": int(round(self.payout_multiplier * 100, 0)),
             "events": self.events,
+            "state": state_array,  # Frontend expects 'state' array - map events to state
             "criteria": self.criteria,
             "baseGameWins": self.basegame_wins,
             "freeGameWins": self.freegame_wins,

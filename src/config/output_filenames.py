@@ -114,7 +114,7 @@ class OutputFiles:
                 },
                 "paths": {
                     "base_lookup": os.path.join(self.lookup_path, f"lookUpTable_{mode.get_name()}.csv"),
-                    "optimized_lookup": os.path.join(self.publish_path, f"lookUpTable_{mode.get_name()}_0.csv"),
+                    "optimized_lookup": os.path.join(self.lookup_path, f"lookUpTable_{mode.get_name()}_0.csv"),
                     "segmented_id": os.path.join(self.lookup_path, f"lookUpTableSegmented_{mode.get_name()}.csv"),
                 },
             }
@@ -162,7 +162,7 @@ class OutputFiles:
 
     def get_optimized_lookup_name(self, betmode: str):
         """Optimized lookup table"""
-        return os.path.join(self.publish_path, f"lookUpTable_{betmode}_0.csv")
+        return os.path.join(self.lookup_path, f"lookUpTable_{betmode}_0.csv")
 
     def get_final_segmented_name(self, betmode: str):
         """Final csv segmented wins lookup table name."""

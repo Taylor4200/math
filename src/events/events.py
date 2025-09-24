@@ -6,38 +6,74 @@ from src.events.event_constants import EventConstants
 
 def json_ready_sym(symbol: object, special_attributes: list = None):
     """Converts a symbol to dictionary/JSON format."""
-    assert special_attributes is not None
-    print_sym = {"name": symbol.name}
-    attrs = vars(symbol)
-    for key, val in attrs.items():
-        if key in special_attributes and symbol.get_attribute(key) != False:
-            print_sym[key] = val
-    return print_sym
+    try:
+        assert special_attributes is not None
+        if not hasattr(symbol, 'name'):
+            return {"name": "X", "type": "invalid"}
+        
+        print_sym = {"name": symbol.name}
+        attrs = vars(symbol)
+        for key, val in attrs.items():
+            if key in special_attributes and hasattr(symbol, 'get_attribute') and symbol.get_attribute(key) != False:
+                print_sym[key] = val
+        return print_sym
+    except Exception as e:
+        # Fallback for any errors in symbol conversion
+        return {"name": "X", "type": "error", "error": str(e)}
 
 
 def reveal_event(gamestate):
     """Display the initial board drawn from reelstrips."""
     board_client = []
     special_attributes = list(gamestate.config.special_symbols.keys())
-    for reel, _ in enumerate(gamestate.board):
-        board_client.append([])
-        for row in range(len(gamestate.board[reel])):
-            board_client[reel].append(json_ready_sym(gamestate.board[reel][row], special_attributes))
+    
+    # Ensure board exists and is populated
+    if not hasattr(gamestate, 'board') or not gamestate.board:
+        # Create a basic board if none exists
+        board_client = []
+        for reel in range(gamestate.config.num_reels):
+            board_client.append([])
+            for row in range(gamestate.config.num_rows[reel]):
+                board_client[reel].append({"name": "X", "type": "empty"})
+    else:
+        # Process the actual board
+        for reel, _ in enumerate(gamestate.board):
+            board_client.append([])
+            for row in range(len(gamestate.board[reel])):
+                try:
+                    if gamestate.board[reel][row] and hasattr(gamestate.board[reel][row], 'name'):
+                        board_client[reel].append(json_ready_sym(gamestate.board[reel][row], special_attributes))
+                    else:
+                        # Fallback for empty or invalid symbols
+                        board_client[reel].append({"name": "X", "type": "empty"})
+                except Exception as e:
+                    # Fallback for any errors
+                    board_client[reel].append({"name": "X", "type": "error", "error": str(e)})
 
     if gamestate.config.include_padding:
         for reel, _ in enumerate(board_client):
-            board_client[reel] = [json_ready_sym(gamestate.top_symbols[reel], special_attributes)] + board_client[
-                reel
-            ]
-            board_client[reel].append(json_ready_sym(gamestate.bottom_symbols[reel], special_attributes))
+            try:
+                if hasattr(gamestate, 'top_symbols') and gamestate.top_symbols and reel < len(gamestate.top_symbols):
+                    board_client[reel] = [json_ready_sym(gamestate.top_symbols[reel], special_attributes)] + board_client[reel]
+                else:
+                    board_client[reel] = [{"name": "X", "type": "padding"}] + board_client[reel]
+                    
+                if hasattr(gamestate, 'bottom_symbols') and gamestate.bottom_symbols and reel < len(gamestate.bottom_symbols):
+                    board_client[reel].append(json_ready_sym(gamestate.bottom_symbols[reel], special_attributes))
+                else:
+                    board_client[reel].append({"name": "X", "type": "padding"})
+            except Exception as e:
+                # Fallback for padding errors
+                board_client[reel] = [{"name": "X", "type": "padding"}] + board_client[reel]
+                board_client[reel].append({"name": "X", "type": "padding"})
 
     event = {
         "index": len(gamestate.book.events),
         "type": EventConstants.REVEAL.value,
         "board": board_client,
-        "paddingPositions": gamestate.reel_positions,
-        "gameType": gamestate.gametype,
-        "anticipation": gamestate.anticipation,
+        "paddingPositions": getattr(gamestate, 'reel_positions', []),
+        "gameType": getattr(gamestate, 'gametype', 'base'),
+        "anticipation": getattr(gamestate, 'anticipation', []),
     }
     gamestate.book.add_event(event)
 

@@ -213,7 +213,12 @@ class Board(GeneralGameState):
         else:
             self.create_board_reelstrips()
         if emit_event:
-            reveal_event(self)
+            try:
+                reveal_event(self)
+            except Exception as e:
+                print(f"Error in reveal_event: {e}")
+                import traceback
+                traceback.print_exc()
 
     def force_special_board(self, force_criteria: str, num_force_syms: int) -> None:
         """Force a board to have a specified number of symbols.

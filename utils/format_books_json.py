@@ -2,7 +2,7 @@
 """
 Script to format books files after simulation runs
 This script will format simple name objects to single lines while keeping complex objects pretty-printed
-Supports both JSON and JSONL formats
+Supports both JSON and JSONL formats, including compressed .zst files
 Only processes files with "books" in their name within the games directory
 """
 
@@ -10,6 +10,13 @@ import json
 import re
 import sys
 from pathlib import Path
+
+try:
+    import zstandard as zstd
+    ZSTD_AVAILABLE = True
+except ImportError:
+    ZSTD_AVAILABLE = False
+    print("Warning: zstandard not available. .zst files will be skipped.")
 
 
 def is_valid_jsonl(content):
@@ -87,6 +94,98 @@ def format_json_with_compact_names(data):
     pretty_json = re.sub(multiline_pattern, r'{"name": "\1"}', pretty_json, flags=re.MULTILINE)
 
     return pretty_json
+
+
+def process_zst_file(file_path):
+    """Process a single .zst compressed file"""
+    if not ZSTD_AVAILABLE:
+        print(f"  ❌ Cannot process {file_path}: zstandard not available")
+        return 0
+    
+    try:
+        # Decompress the .zst file
+        decompressor = zstd.ZstdDecompressor()
+        with open(file_path, "rb") as f:
+            decompressed_data = decompressor.decompress(f.read()).decode("UTF-8")
+        
+        # Process the decompressed content as JSONL
+        lines = decompressed_data.strip().split("\n")
+        formatted_lines = []
+        current_json = ""
+        brace_count = 0
+        in_string = False
+        escape_next = False
+        
+        for line_num, line in enumerate(lines, 1):
+            line = line.strip()
+            if not line:
+                continue  # Skip empty lines
+            
+            # Add the line to current JSON
+            current_json += line
+            
+            # Count braces to determine if we have a complete JSON object
+            for char in line:
+                if escape_next:
+                    escape_next = False
+                    continue
+                
+                if char == "\\":
+                    escape_next = True
+                    continue
+                
+                if char == '"' and not escape_next:
+                    in_string = not in_string
+                
+                if not in_string:
+                    if char == "{":
+                        brace_count += 1
+                    elif char == "}":
+                        brace_count -= 1
+            
+            # If we have a complete JSON object (brace_count == 0 and we've seen at least one {)
+            if brace_count == 0 and current_json.strip() and "{" in current_json:
+                try:
+                    # Parse JSON
+                    data = json.loads(current_json.strip())
+                    # Format with compact names - but keep it as a single line for JSONL
+                    formatted = json.dumps(data, separators=(",", ":"))
+                    formatted_lines.append(formatted)
+                except json.JSONDecodeError as e:
+                    print(f"  ⚠️  Warning: Invalid JSON around line {line_num}: {e}")
+                    print(f"       Content: {current_json[:200]}...")
+                    # Skip this malformed JSON object
+                
+                # Reset for next object
+                current_json = ""
+                brace_count = 0
+                in_string = False
+                escape_next = False
+        
+        # Don't forget the last object if it's complete
+        if current_json.strip() and brace_count == 0:
+            try:
+                data = json.loads(current_json.strip())
+                formatted = json.dumps(data, separators=(",", ":"))
+                formatted_lines.append(formatted)
+            except json.JSONDecodeError as e:
+                print(f"  ⚠️  Warning: Invalid JSON in final object: {e}")
+        
+        # Recompress and write back to file
+        compressor = zstd.ZstdCompressor()
+        formatted_content = "\n".join(formatted_lines)
+        if formatted_lines and formatted_lines[-1]:  # Add final newline if content exists
+            formatted_content += "\n"
+        
+        compressed_data = compressor.compress(formatted_content.encode("UTF-8"))
+        with open(file_path, "wb") as f:
+            f.write(compressed_data)
+        
+        return len(formatted_lines)
+        
+    except Exception as e:
+        print(f"  ❌ Error processing {file_path}: {e}")
+        return 0
 
 
 def process_json_file(file_path):
@@ -345,21 +444,27 @@ def main():
         print(f"Error: Game directory '{game_dir}' does not exist")
         sys.exit(1)
 
-    # Find all .json and .jsonl files with "books" in their name in the game directory
+    # Find all .json, .jsonl, and .zst files with "books" in their name in the game directory
     json_files = [f for f in game_dir.glob("**/*.json") if "books" in f.name.lower()]
     jsonl_files = [f for f in game_dir.glob("**/*.jsonl") if "books" in f.name.lower()]
-    all_files = json_files + jsonl_files
+    zst_files = [f for f in game_dir.glob("**/*.zst") if "books" in f.name.lower()] if ZSTD_AVAILABLE else []
+    all_files = json_files + jsonl_files + zst_files
 
     if not all_files:
-        print(f"No .json or .jsonl files with 'books' in their name found in {game_dir}")
+        print(f"No .json, .jsonl, or .zst files with 'books' in their name found in {game_dir}")
         sys.exit(0)
 
-    print("Formatting books files (JSON and JSONL)...")
+    print("Formatting books files (JSON, JSONL, and .zst)...")
 
     total_lines = 0
     for file_path in all_files:
         print(f"  Formatting: {file_path}")
-        lines_processed = process_json_file(file_path)
+        
+        if file_path.suffix == ".zst":
+            lines_processed = process_zst_file(file_path)
+        else:
+            lines_processed = process_json_file(file_path)
+            
         if lines_processed > 0:
             print(f"  ✅ Formatted: {file_path} ({lines_processed} lines processed)")
             total_lines += lines_processed

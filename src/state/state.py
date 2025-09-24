@@ -153,8 +153,22 @@ class GeneralGameState(ABC):
                 if key not in self.get_betmode(betmode_name).get_force_keys():  # type:ignore
                     self.get_betmode(betmode_name).add_force_key(key)  # type:ignore
 
+    def combine_library(self, thread_libraries) -> None:
+        """Combine library data from all threads."""
+        print(f"combine_library: Combining {len(thread_libraries)} thread libraries")
+        for thread_lib in thread_libraries:
+            if hasattr(thread_lib, 'library') and thread_lib.library:
+                print(f"combine_library: Thread library has {len(thread_lib.library)} entries")
+                self.library.update(thread_lib.library)
+            else:
+                print(f"combine_library: Thread library is empty or missing")
+        print(f"combine_library: Combined library has {len(self.library)} entries")
+
     def imprint_wins(self) -> None:
         """Record all events to library if criteria conditions are satisfied."""
+        print(f"imprint_wins: Called for sim {self.sim}")
+        print(f"imprint_wins: temp_wins has {len(self.temp_wins)} entries")
+        
         for temp_win_index in range(int(len(self.temp_wins) / 2)):
             description = tuple(sorted(self.temp_wins[2 * temp_win_index].items()))
             book_id = self.temp_wins[2 * temp_win_index + 1]
@@ -171,6 +185,7 @@ class GeneralGameState(ABC):
                 }
         self.temp_wins = []
         self.library[self.sim + 1] = copy(self.book.to_json())
+        print(f"imprint_wins: Added sim {self.sim + 1} to library. Library now has {len(self.library)} entries")
         self.win_manager.update_end_round_wins()
 
     def update_final_win(self) -> None:
@@ -230,6 +245,8 @@ class GeneralGameState(ABC):
         compress=True,
         write_event_list=True,
     ) -> None:
+        print("RUN_SIMS: src/state/state.py", flush=True)
+        print(f"=== RUN_SIMS METHOD CALLED! Thread {thread_index} starting... ===", flush=True)
         """Assigns criteria and runs individual simulations. Results are stored in temporary file to be combined when all threads are finished."""
         self.win_manager = WinManager(self.config.basegame_type, self.config.freegame_type)
         self.library = {}
@@ -243,21 +260,34 @@ class GeneralGameState(ABC):
             self.run_spin(sim)
         mode_cost = self.get_current_betmode().get_cost()
 
+        # Calculate real RTP values
+        total_rtp = round(self.win_manager.total_cumulative_wins / (num_sims * mode_cost), 3)
+        base_rtp = round(self.win_manager.cumulative_base_wins / (num_sims * mode_cost), 3)
+        free_rtp = round(self.win_manager.cumulative_free_wins / (num_sims * mode_cost), 3)
+        
         print(
             "Thread " + str(thread_index),
             "finished with",
-            round(self.win_manager.total_cumulative_wins / (num_sims * mode_cost), 3),
+            total_rtp,
             "RTP.",
-            f"[baseGame: {round(self.win_manager.cumulative_base_wins/(num_sims*mode_cost), 3)}, freeGame: {round(self.win_manager.cumulative_free_wins/(num_sims*mode_cost), 3)}]",
+            f"[baseGame: {base_rtp}, freeGame: {free_rtp}]",
             flush=True,
         )
+        
+        # Debug: Check if library has data
+        print(f"Thread {thread_index}: Library has {len(self.library)} entries", flush=True)
+        if len(self.library) == 0:
+            print(f"Thread {thread_index}: WARNING - Library is empty! No temp files will be written.", flush=True)
+        else:
+            print(f"Thread {thread_index}: Library has data, writing temp file...", flush=True)
 
-        write_json(
-            self,
-            self.output_files.get_temp_multi_thread_name(
-                betmode, thread_index, repeat_count, (compress) * True + (not compress) * False
-            ),
+        print(f"Thread {thread_index}: About to call write_json...", flush=True)
+        temp_filename = self.output_files.get_temp_multi_thread_name(
+            betmode, thread_index, repeat_count, (compress) * True + (not compress) * False
         )
+        print(f"Thread {thread_index}: Temp filename = {temp_filename}", flush=True)
+        write_json(self, temp_filename)
+        print(f"Thread {thread_index}: write_json completed", flush=True)
         print_recorded_wins(self, self.output_files.get_temp_force_name(betmode, thread_index, repeat_count))
         make_lookup_tables(self, self.output_files.get_temp_lookup_name(betmode, thread_index, repeat_count))
         make_lookup_pay_split(self, self.output_files.get_temp_segmented_name(betmode, thread_index, repeat_count))

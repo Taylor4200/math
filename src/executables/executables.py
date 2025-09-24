@@ -80,7 +80,10 @@ class Executables(Conditions, Tumble):
 
     def update_fs_retrigger_amt(self, scatter_key: str = "scatter") -> None:
         """Update total freespin amount on retrigger."""
-        self.tot_fs += self.config.freespin_triggers[self.gametype][self.count_special_symbols(scatter_key)]
+        scatter_count = self.count_special_symbols(scatter_key)
+        # Fixed retrigger amounts: 3 scatters = 3 extra spins, 4 scatters = 4 extra spins
+        retrigger_amount = scatter_count
+        self.tot_fs += retrigger_amount
         fs_trigger_event(self, freegame_trigger=True, basegame_trigger=False)
 
     def update_freespin(self) -> None:

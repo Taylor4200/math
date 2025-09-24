@@ -1,21 +1,56 @@
-# Lines Games
+Lines - A Slot Game
+===================
 
-This is an example of a simple lines-game-win
+A 5-reel, 3-row slot game with 20 fixed paylines featuring 4 different bet modes with varying RTPs and features.
 
-Wilds have multipliers in the freeGame and have the effect of multiplying a given line win by the addition multiplier of values attached to Wild symbols, 
-only when the multiplier value is > 1.
+Game Features:
+-------------
+- 5 reels, 3 rows each
+- 20 fixed paylines
+- Wild symbols with multipliers (2x-100x)
+- Scatter-triggered free spins
+- Random free spins in bonus modes
+- Maximum win: 10,000x base bet
 
-Basegame:
-Scatter Symbols appear on all reels, a minimum of 3 Scatters are needed to trigger the Freegame
+Bet Modes:
+----------
+1. Base Game
+   - RTP: 96.2%
+   - Bet Multiplier: 1x base bet
+   - Features: Standard wilds (2x-100x multipliers)
 
-FreeGame:
-A separate reelstrip is used for the freegame 
-Wilds have larger multipliers (minimum of 2x) and appear on all reels
-2 Scatters are needed to trigger extra spins, appearing only on reels 2,3,4
+2. Double Boost
+   - RTP: 95.4%
+   - Bet Multiplier: 1.25x base bet
+   - Features: Increased scatter trigger frequency, standard wilds (2x-100x)
 
+3. Shadow Spins (Bonus Buy)
+   - RTP: 96.0%
+   - Bet Multiplier: 100x base bet
+   - Features: Direct bonus purchase, 6-10 random free spins, wild multipliers
 
-Notes:
-Wilds only pay on 5-Kind. If the paytable is chosen such that 3/4 Kind Wilds pay, the line
-calculation will assign the highest base-win symbols as winning. For example if there is a 3-Kind
-Wild is on the same line as a 5-Kind L4, the 3-Kind wild will be chosen, regardless of the multiplier
-on the final Wild since the base payout 3W > 5L4
+4. Blood Eclipse (Super Bonus Buy)
+   - RTP: 94.5%
+   - Bet Multiplier: 500x base bet
+   - Features: Direct super bonus purchase, 8-14 random free spins, enhanced wilds (minimum 5x)
+
+Symbol Paytable:
+---------------
+Wild Symbol (W): 100x, 30x, 10x (5,4,3 of a kind)
+Premium Symbols:
+- H1: 50x, 15x, 5x
+- H2: 25x, 10x, 4x
+- H3: 15x, 6x, 3x
+- H4: 10x, 5x, 2x
+Low Symbols (L1-L5): 4-6x, 2.5-4x, 1.2-2x
+
+Special Features:
+----------------
+- Wild Multipliers: Vary by mode (standard 2x-100x, enhanced 5x-100x for Blood Eclipse)
+- Free Spins: Random amounts based on mode (6-10 for Shadow Spins, 8-14 for Blood Eclipse)
+- Bonus Buy: Direct purchase of bonus rounds with guaranteed free spins
+
+To run the game:
+python run.py
+
+This will generate all necessary publish files for production deployment.

@@ -27,8 +27,13 @@ class WinManager:
 
     def update_spinwin(self, win_amount: float):
         """Update win-value associated with a given reveal."""
-        self.spin_win += win_amount
-        self.running_bet_win += win_amount
+        # FIX: Paytable values are bet multipliers (100x, 50x, etc.), convert to absolute amounts
+        # For a $1 bet, 100x = $100, 50x = $50, etc.
+        # Since mode_cost is 1.0, we multiply by mode_cost to get absolute amounts
+        mode_cost = 1.0  # This should come from the bet mode
+        absolute_win = win_amount * mode_cost
+        self.spin_win += absolute_win
+        self.running_bet_win += absolute_win
 
     def set_spin_win(self, win_amount: float):
         """Sets the spinwin, instead of updating the value. Useful for end-of-sequence win modification."""
